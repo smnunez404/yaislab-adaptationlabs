@@ -22,6 +22,21 @@ def main():
     formato = sys.argv[2] if len(sys.argv) > 2 else "csv"
     cliente = obtener_cliente()
 
+    # OJO: wait_for_completion() solo considera terminales los estados
+    # "succeeded" y "failed". La API tiene al menos un estado mas que NO esta
+    # declarado en los tipos del SDK: "awaiting_input" (aparece al importar
+    # desde Hugging Face/Kaggle, cuando el dataset ya se ingirio y solo falta
+    # configurarlo). Si no se chequea antes, wait_for_completion() se queda
+    # esperando hasta el timeout (1 hora por defecto) sobre un dataset que en
+    # realidad ya termino. Por eso se consulta el estado primero.
+    estado = cliente.datasets.get_status(dataset_id)
+    if estado.status == "awaiting_input":
+        print(f"El dataset {dataset_id} esta en 'awaiting_input': la ingesta "
+              "termino y espera configuracion (tipico de imports de "
+              "HuggingFace/Kaggle). Corre primero el paso de adaptacion.")
+        print(f"Filas ingeridas: {estado.row_count}")
+        sys.exit(0)
+
     print(f"Esperando a que {dataset_id} termine de procesarse...")
     estado = cliente.datasets.wait_for_completion(dataset_id)
 
@@ -32,6 +47,10 @@ def main():
         sys.exit(1)
 
     print(f"Listo. Filas generadas: {estado.row_count}")
+    # Verificar SIEMPRE cuantas filas volvieron de verdad: el pipeline puede
+    # devolver bastantes menos de las que subiste sin reportarlo como error.
+    print("Verifica que este numero coincida con lo que esperabas — la "
+          "plataforma puede descartar filas silenciosamente.")
 
     contenido = cliente.datasets.download(dataset_id, file_format=formato)
     nombre_salida = f"resultado_{dataset_id}.{formato}"

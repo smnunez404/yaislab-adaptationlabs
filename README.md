@@ -86,12 +86,34 @@ posibles — ver la sección de buenas prácticas más abajo y
 - **`training_type='preference_pairs'` no acepta pares chosen/rejected como
   entrada.** Genera esos pares como *salida* a partir de los mismos inputs de
   `prompt`/`completion`/`context` — no se los pases ya armados.
+- **Las recetas de calidad no cuestan créditos extra.** Verificado cotizando
+  el mismo dataset con y sin ellas: `deduplication`, `prompt_rephrase`,
+  `reasoning_traces` y `hallucination_mitigation` dan exactamente el mismo
+  costo que la corrida base. No hay razón para dejarlas apagadas por ahorro.
+  Lo único que multiplica el costo es `language_expansion` (los créditos se
+  facturan sobre las filas de **salida**, y expandir a N idiomas multiplica
+  esas filas).
+- **Contá las filas que volvieron.** El pipeline puede devolver bastantes
+  menos filas de las que subiste, reportando `succeeded` y sin ningún error.
+  Comparar el conteo de entrada contra el de salida es un chequeo obligatorio,
+  no opcional.
+- **Cuidado con `wait_for_completion()` en imports de Hugging Face/Kaggle.**
+  La API tiene un estado `awaiting_input` que **no está declarado en los tipos
+  del SDK** (que solo listan `pending|running|succeeded|failed`).
+  `wait_for_completion()` no lo trata como terminal, así que se queda esperando
+  hasta el timeout sobre un dataset que ya terminó de importar. Chequeá
+  `get_status()` antes de esperar — ver `scripts/03_esperar_y_bajar.py`.
 - **`publish()` existe en el SDK pero hoy devuelve HTTP 501** (no
   implementado del lado del servidor). Por ahora, para publicar un dataset
   adaptado a Hugging Face o Kaggle hacelo manualmente desde el archivo
   descargado.
-- **AutoScientist no tiene API** — es un flujo de 7 pasos solo en la app web,
-  y requiere un dataset ya procesado por Adaptive Data como prerequisito.
+- **AutoScientist no está en el SDK de Python**, pero sí existe como recurso
+  en la API REST (`GET /api/v1/autoscientist`). Su flujo documentado de 7 pasos
+  es de la app web, y requiere un dataset ya procesado por Adaptive Data.
+- **La URL base real es `https://api.prod.adaptionlabs.ai`.** Algunos ejemplos
+  de la documentación usan `api.adaptionlabs.ai`, que devuelve 503. Si vas a
+  llamar la API REST directo (sin SDK), usá la primera con
+  `Authorization: Bearer <tu-api-key>`.
 
 Para más detalle y referencia completa del SDK, ver el vault de este proyecto
 (`yais-adaptationlabs-obsidian/`), especialmente
